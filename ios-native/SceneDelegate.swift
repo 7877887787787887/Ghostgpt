@@ -324,6 +324,37 @@ enum GhostTool: String, CaseIterable, Identifiable {
     }
 }
 
+struct GhostGlassSurface: ViewModifier {
+    let cornerRadius: CGFloat
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let edge = LinearGradient(
+            colors: [.white.opacity(0.46), .white.opacity(0.10), tint.opacity(0.38)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        Group {
+            if #available(iOS 26.0, *) {
+                content
+                    .glassEffect(.regular.tint(tint).interactive(), in: shape)
+                    .overlay(shape.stroke(edge, lineWidth: 0.9))
+            } else {
+                content
+                    .background(.ultraThinMaterial, in: shape)
+                    .overlay(shape.stroke(edge, lineWidth: 0.9))
+            }
+        }
+    }
+}
+
+extension View {
+    func ghostGlass(cornerRadius: CGFloat = 20, tint: Color = .blue.opacity(0.16)) -> some View {
+        modifier(GhostGlassSurface(cornerRadius: cornerRadius, tint: tint))
+    }
+}
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -391,6 +422,7 @@ struct ChatView: View {
     @State private var showingHistory = false
     @State private var activeTool: GhostTool?
     @State private var attemptedAutoStart = false
+    @State private var sendGlowPhase = false
     @State private var agentStatus = "GhostGPT is thinking…"
     @FocusState private var composerFocused: Bool
 
@@ -437,7 +469,7 @@ struct ChatView: View {
                             Text(provider.rawValue).tag(provider.rawValue)
                         }
                     }
-                    Text("Active provider: (modelProvider)").font(.subheadline)
+                    Text("Active provider: \(modelProvider)").font(.subheadline)
                     Text("Cloudflare uses its configured HTTPS Worker; Ollama and LM Studio use the authenticated private PC gateway.").font(.footnote).foregroundStyle(.secondary)
                     Toggle("AI terminal tool calls (Ollama)", isOn: $aiTerminalToolsEnabled)
                     Toggle("Allow PowerShell read-only tools", isOn: $aiPowerShellToolsEnabled)
@@ -460,30 +492,43 @@ struct ChatView: View {
             if messages.isEmpty {
                 ScrollView {
                     VStack(spacing: 20) {
-                        Spacer(minLength: 38)
+                        Spacer(minLength: 30)
                         ZStack {
-                            RoundedRectangle(cornerRadius: 27).fill(
-                                LinearGradient(colors: [Color.blue.opacity(0.35), Color.purple.opacity(0.23)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            ).frame(width: 82, height: 82)
+                            RoundedRectangle(cornerRadius: 27, style: .continuous).fill(
+                                LinearGradient(colors: [Color.blue.opacity(0.40), Color.purple.opacity(0.28), Color.cyan.opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            )
                             Image(systemName: "sparkles").font(.system(size: 35, weight: .medium)).foregroundStyle(.white)
                         }
+                        .frame(width: 86, height: 86)
+                        .ghostGlass(cornerRadius: 27, tint: .blue.opacity(0.24))
+                        .shadow(color: .blue.opacity(0.20), radius: 22, y: 8)
                         VStack(spacing: 7) {
-                            Text("What can I help with?").font(.system(size: 28, weight: .bold, design: .rounded))
-                            Text("Ask GhostGPT, browse, or open a tool.").font(.subheadline).foregroundStyle(.secondary)
+                            Text("What can I help with?").font(.system(size: 29, weight: .bold, design: .rounded)).tracking(-0.6)
+                            Text("Your assistant, tools, and projects in one place.").font(.subheadline).foregroundStyle(.secondary)
                         }
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             ForEach(quickPrompts, id: \.0) { item in
                                 Button {
+                                    UISelectionFeedbackGenerator().selectionChanged()
                                     draft = item.1
-                                    composerFocused = true
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                                        composerFocused = true
+                                    }
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 10) {
-                                        Text(item.0).font(.subheadline.weight(.semibold))
-                                        Text(item.1).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    VStack(alignment: .leading, spacing: 11) {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: "sparkle").font(.caption.weight(.bold)).foregroundStyle(.blue)
+                                            Text(item.0).font(.subheadline.weight(.semibold))
+                                            Spacer(minLength: 0)
+                                            Image(systemName: "arrow.up.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                                        }
+                                        Text(item.1).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                                         Spacer(minLength: 0)
-                                    }.frame(maxWidth: .infinity, minHeight: 88, alignment: .leading).padding(13)
-                                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
-                                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.07), lineWidth: 1))
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+                                    .padding(15)
+                                    .background(LinearGradient(colors: [.white.opacity(0.07), .blue.opacity(0.035)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                    .ghostGlass(cornerRadius: 20, tint: .blue.opacity(0.13))
                                 }.buttonStyle(.plain)
                                     .accessibilityIdentifier("ghost.quick-prompt.\(item.0)")
                             }
@@ -552,16 +597,24 @@ struct ChatView: View {
                     TextField("Message GhostGPT", text: $draft, axis: .vertical)
                         .accessibilityIdentifier("ghost.chat.composer")
                         .lineLimit(1...5).focused($composerFocused)
-                        .padding(.horizontal, 14).padding(.vertical, 11)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
+                        .padding(.horizontal, 15).padding(.vertical, 12)
+                        .ghostGlass(cornerRadius: 23, tint: .blue.opacity(0.12))
                         .submitLabel(.send)
                     Button { send() } label: {
                         Image(systemName: isConnecting ? "hourglass" : "arrow.up")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.black)
-                            .frame(width: 42, height: 42)
-                            .background(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isConnecting ? Color.gray.opacity(0.5) : Color.white, in: Circle())
-                    }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isConnecting)
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(
+                                draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isConnecting
+                                    ? LinearGradient(colors: [.gray.opacity(0.42), .gray.opacity(0.56)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    : LinearGradient(colors: [Color(red: 0.24, green: 0.48, blue: 1.0), Color(red: 0.49, green: 0.32, blue: 0.98), Color(red: 0.34, green: 0.66, blue: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: Circle()
+                            )
+                            .overlay(Circle().stroke(.white.opacity(0.48), lineWidth: 1))
+                            .shadow(color: isConnecting || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .clear : .blue.opacity(sendGlowPhase ? 0.58 : 0.24), radius: sendGlowPhase ? 16 : 9, y: 4)
+                            .scaleEffect(isConnecting ? 0.96 : 1)
+                    }.buttonStyle(.plain).disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isConnecting)
                         .accessibilityLabel("Send message")
                         .accessibilityIdentifier("ghost.chat.send")
                 }
@@ -578,6 +631,9 @@ struct ChatView: View {
         .background(Color(uiColor: .systemBackground))
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
+            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                sendGlowPhase = true
+            }
             guard modelProvider == ModelProvider.lmStudio.rawValue, autoStartPCModel, !attemptedAutoStart else { return }
             attemptedAutoStart = true
             Task { await startPCModelOnAppOpen() }
@@ -693,6 +749,7 @@ struct ChatView: View {
     private func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         messages.append(ChatMessage(text: text, isUser: true))
         draft = ""
         errorText = nil
