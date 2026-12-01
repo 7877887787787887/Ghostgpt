@@ -413,7 +413,7 @@ struct ChatView: View {
     @AppStorage("agentRemoteHost") private var agentRemoteHost = "192.168.7.139"
     @AppStorage("agentRemoteUsername") private var agentRemoteUsername = "pi"
     @AppStorage("savedChatsJSON") private var savedChatsJSON = "[]"
-    @State private var draft = ""
+    @AppStorage("chatDraft") private var draft = ""
     @State private var messages: [ChatMessage] = []
     @State private var currentChatID = UUID()
     @State private var isConnecting = false
