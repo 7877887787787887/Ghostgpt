@@ -6,7 +6,7 @@
 
 **Current source baseline:** `7877887787787887/Ghostgpt` on `main` contained a native SwiftUI shell, three provider choices, a browser, tools/settings, a bounded local chat history, and an agent workspace. These are source-level observations; they do not prove physical-device behavior.
 
-**Current implementation slice:** branch `feature/liquid-glass-chat-surface`, commit `4100843468dc85f38b9e093294113426561a9ab0`, adds an iOS 26 Liquid Glass effect with a material fallback, roomier prompt cards, a glowing send button, and native selection/send haptics. GitHub simulator/build validation was still running when this tracker was written; no physical iPhone test has been performed.
+**Current implementation slice:** branch `feature/liquid-glass-chat-surface` adds an iOS 26 Liquid Glass effect with a material fallback, roomier prompt cards, a glowing send button, native selection/send haptics, and on-device draft persistence. A UI relaunch test now covers draft retention. CI is running on the current branch head; no physical iPhone test has been performed.
 
 Status key: **In source** = code exists but still needs the listed validation; **In branch** = code changed and awaiting CI; **Partial** = only part of the user outcome is supported; **Planned** = not implemented; **Blocked** = requires signing, a physical device, or platform permission.
 
@@ -45,7 +45,7 @@ Status key: **In source** = code exists but still needs the listed validation; *
 | GI-024 | P0 | Delete one saved conversation | In source; device validation pending |
 | GI-025 | P0 | Clear all conversations only after confirmation | In source; device validation pending |
 | GI-026 | P0 | Export a user-requested chat backup | In source; device validation pending |
-| GI-027 | P0 | Persist an unsent draft across app restarts | Planned |
+| GI-027 | P0 | Persist an unsent draft across app restarts | In branch; simulator test pending |
 | GI-028 | P0 | Handle long conversations with explicit context controls | Partial; request window is bounded |
 | GI-029 | P0 | Stop an in-flight generation on user request | Planned |
 | GI-030 | P0 | Resume queued or interrupted work after reconnect | Planned |
