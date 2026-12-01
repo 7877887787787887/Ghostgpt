@@ -91,6 +91,19 @@ final class GhostGPTUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["What can I help with?"].exists)
     }
 
+    func testDraftPersistsAcrossAppRelaunch() {
+        launch()
+        let draft = "Keep this local draft after relaunch"
+        composer.tap()
+        composer.typeText(draft)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["What can I help with?"].waitForExistence(timeout: 45))
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        XCTAssertEqual(composer.value as? String, draft)
+    }
+
     func testClosingHistoryPreservesUnsentDraft() {
         launch()
         let draft = "Keep this unsent draft"
