@@ -390,6 +390,12 @@ struct GhostGPTRootView: View {
         }
     }
 }
+#if DEBUG
+private let uiTestDraftDefaults: UserDefaults? = ProcessInfo.processInfo.environment["GHOSTGPT_UI_TEST_DRAFT_SUITE"].flatMap { suite in
+    guard suite.hasPrefix("io.corelo.ghostgpt.ui-test.") else { return nil }
+    return UserDefaults(suiteName: suite)
+}
+#endif
 
 struct ChatView: View {
     @AppStorage("speedMode") private var speedMode = "Balanced"
@@ -413,7 +419,11 @@ struct ChatView: View {
     @AppStorage("agentRemoteHost") private var agentRemoteHost = "192.168.7.139"
     @AppStorage("agentRemoteUsername") private var agentRemoteUsername = "pi"
     @AppStorage("savedChatsJSON") private var savedChatsJSON = "[]"
+    #if DEBUG
+    @AppStorage("chatDraft", store: uiTestDraftDefaults) private var draft = ""
+    #else
     @AppStorage("chatDraft") private var draft = ""
+    #endif
     @State private var messages: [ChatMessage] = []
     @State private var currentChatID = UUID()
     @State private var isConnecting = false

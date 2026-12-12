@@ -7,6 +7,8 @@ final class GhostGPTUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication(bundleIdentifier: "io.corelo.ghostgpt")
+        // Each case gets separate persistent storage that survives relaunches within that case.
+        app.launchEnvironment["GHOSTGPT_UI_TEST_DRAFT_SUITE"] = "io.corelo.ghostgpt.ui-test.\(UUID().uuidString)"
         // UserDefaults launch overrides apply only to this simulator process.
         // Never clear app data/Keychain or contact a model/terminal service.
         app.launchArguments = [
