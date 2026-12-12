@@ -96,13 +96,7 @@ jobs:
           set -euo pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme GhostGPTUITests -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator IPHONEOS_DEPLOYMENT_TARGET=17.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build-for-testing
 
-      - name: Run native iOS UI regression tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme GhostGPTUITests -configuration Debug -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max,OS=latest' -derivedDataPath build/simulator IPHONEOS_DEPLOYMENT_TARGET=17.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' test-without-building
-
-      - name: Boot latest iOS 27 simulator and validate iPhone 15 / 16 Pro Max compatibility
+      - name: Verify screenshots and UI tests on compatible iPhone simulators
         shell: bash
         run: |
           set -euo pipefail
@@ -168,15 +162,16 @@ jobs:
           if not devices:
               all_devices = json.loads(call(["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
               runtime_devices = all_devices.get(runtime_id, [])
-              candidates = [d for d in runtime_devices if d.get("isAvailable")]
+              candidates = [d for d in runtime_devices if d.get("isAvailable") and d["name"].startswith("iPhone")]
               if not candidates:
                   raise SystemExit(f"No bootable iPhone simulator devices exist for iOS {runtime.get('version')}.")
               # Prefer the most recent iPhone model available in this runtime.
               def model_rank(d):
-                  m = re.search(r"iPhone (\d+)", d.get("name", ""))
-                  return int(m.group(1)) if m else -1
-              candidates.sort(key=model_rank, reverse=True)
-              devices = [(candidates[0]["name"], candidates[0]["udid"])]
+                  name = d["name"]
+                  m = re.search(r"iPhone (\d+)", name)
+                  return (int(m.group(1)) if m else -1, "Pro Max" in name, name)
+              device = max(candidates, key=model_rank)
+              devices = [(device["name"], device["udid"])]
 
           def run(label, args, timeout, attempts=1):
               for attempt in range(1, attempts + 1):
